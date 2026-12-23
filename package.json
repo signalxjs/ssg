@@ -15,7 +15,7 @@
     "build": "pnpm -r run build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsgo --noEmit",
+    "typecheck": "tsc --noEmit",
     "lint": "oxlint packages/ssg/src packages/ssg-theme-daisyui/src",
     "lint:fix": "oxlint --fix packages/ssg/src packages/ssg-theme-daisyui/src",
     "clean": "rm -rf packages/*/dist packages/*/node_modules node_modules pnpm-lock.yaml",
@@ -30,13 +30,12 @@
     "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@typescript/native-preview": "7.0.0-dev.20260704.1",
-    "@vitest/coverage-v8": "^4.1.5",
-    "happy-dom": "^20.9.0",
-    "oxlint": "^1.47.0",
-    "typescript": "^6.0.3",
-    "vite": "^8.0.3",
-    "vitest": "^4.1.5"
+    "@vitest/coverage-v8": "^4.1.12",
+    "happy-dom": "^20.14.6",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.5",
+    "vitest": "^4.1.12"
   },
   "keywords": [
     "SignalX",

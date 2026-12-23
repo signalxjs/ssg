@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Dependency refresh.** `remark-mdx-frontmatter` moves to `^5.2.0`, `shiki` to `^4.8.2`, plus minor and patch bumps of the other dependencies. Peer dependency ranges are unchanged.
+
 ## [0.22.0] - 2026-09-19
 
 ### Changed

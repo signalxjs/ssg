@@ -16,9 +16,25 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Core and sibling pins move with the release rollout (`pnpm sync:core`).
+      - dependency-name: sigx
+      - dependency-name: "@sigx/*"
+      - dependency-name: "@typescript/native-preview"
+      # vitest majors move in all sigx repos together.
+      - dependency-name: vitest
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@vitest/*"
+        update-types: ["version-update:semver-major"]
+      # v6 states Node >= 22; ssg still tests on Node 20.
+      - dependency-name: remark-mdx-frontmatter
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ["*"]
