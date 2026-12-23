@@ -1,3 +1,6 @@
+// @vitest-environment node
+// shiki >=4.6 loads its wasm with `Response.bytes()`, which happy-dom's Response
+// lacks; this code runs in Node, so test it there.
 import { describe, it, expect } from 'vitest';
 import { highlightCode, rehypeShiki } from '../shiki';
 

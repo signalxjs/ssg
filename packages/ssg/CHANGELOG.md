@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Dependency refresh.** `remark-mdx-frontmatter` moves to `^6.0.0` (TOML frontmatter parser swapped to `smol-toml`; upstream now states Node 22 or newer, although ssg's tests pass on Node 20), `shiki` to `^4.8.2`, plus minor and patch bumps of the other dependencies. Peer dependency ranges are unchanged.
+
 ## [0.22.0] - 2026-09-19
 
 ### Changed

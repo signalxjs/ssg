@@ -1,3 +1,6 @@
+// @vitest-environment node
+// shiki >=4.6 loads its wasm with `Response.bytes()`, which happy-dom's Response
+// lacks; this code runs in Node, so test it there.
 /**
  * Regression coverage for signalxjs/ssg#47: `markdown` and `toc` options from
  * the resolved SSG config (ssg.config.ts or ssgPlugin() args) never reached
