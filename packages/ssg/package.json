@@ -84,8 +84,8 @@
     "peerDependencies": {
         "@sigx/cli": ">=0.4.0",
         "@sigx/router": "catalog:",
-        "@sigx/server-renderer": "catalog:",
-        "sigx": "catalog:",
+        "@sigx/server-renderer": "^1.0.0",
+        "sigx": "^1.0.0",
         "vite": ">=8.0.0"
     },
     "peerDependenciesMeta": {
