@@ -100,6 +100,16 @@ function getPageProps(path) {
 }
 
 /**
+ * Components of split pages (#245), registered per route pattern by the client
+ * entry's page loader once the page's chunk has arrived.
+ */
+const __loadedPages = Object.create(null);
+
+export function setPageComponent(routePattern, component) {
+    __loadedPages[routePattern] = component;
+}
+
+/**
  * Check if a component is marked as lazy (created by lazy())
  */
 function isMarkedLazy(component) {
@@ -197,7 +207,7 @@ export const LayoutRouter = component((ctx) => {
         }
         
         // Get the original (unwrapped) component
-        const rawComponent = match.originalComponent || match.component;
+        const rawComponent = __loadedPages[match.path] || match.originalComponent || match.component;
         const routePath = route.path;
 
         // Props every page receives: getStaticPaths props registered for

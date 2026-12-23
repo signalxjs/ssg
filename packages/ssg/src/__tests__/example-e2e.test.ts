@@ -310,4 +310,22 @@ describe.skipIf(!ssgDistBuilt)('examples/basic — end-to-end production build',
         expect(area).not.toContain('(/guide.md)');
         expect(area).not.toContain('(/index.md)');
     });
+
+    it('gives every page its own chunk, linked from its HTML (#245)', () => {
+        const html = read('guide', 'index.html');
+        const linked = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.js)"/g)].map((m) => m[1]);
+        const guide = linked.find((file) => /\/guide-/.test(file))!;
+        expect(guide).toBeDefined();
+        // A page imported statically would put its text into what every page loads.
+        const text = 'defineSSGConfig';
+        expect(read(guide)).toContain(text);
+        const home = [...read('index.html').matchAll(/(?:src|href)="\/(assets\/[^"]+\.js)"/g)].map((m) => m[1]);
+        expect(home.length).toBeGreaterThan(0);
+        expect(home).not.toContain(guide);
+        for (const file of home) expect(read(file)).not.toContain(text);
+        // ... and every page chunk is loaded on demand only.
+        const entry = read(/<script type="module"[^>]*src="\/([^"]+)"/.exec(html)![1]);
+        expect(entry).toMatch(/import\(["'`]\.\/guide-/);
+        expect(entry).not.toMatch(/from\s*["'`]\.\/guide-/);
+    });
 });

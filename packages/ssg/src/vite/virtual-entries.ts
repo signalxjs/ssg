@@ -187,9 +187,9 @@ export function generateClientEntry(config: SSGConfig, detection: EntryDetection
 ${cssImport}${additionalImportsBlock}
 import { defineApp, component } from 'sigx';
 import { createRouter, createWebHistory } from '@sigx/router';
-import { ssrClientPlugin, installPackageManagerSwitcher, installCodeCopy${spaNavEnabled ? ', installSpaNavigation' : ''}${prefetchEnabled ? ', setupPrefetch' : ''} } from '@sigx/ssg/client';
+import { ssrClientPlugin, createPageLoader, installPackageManagerSwitcher, installCodeCopy${spaNavEnabled ? ', installSpaNavigation' : ''}${prefetchEnabled ? ', setupPrefetch' : ''} } from '@sigx/ssg/client';
 import routes from 'virtual:ssg-routes';
-import { setupLayouts, LayoutRouter, setPageProps } from 'virtual:generated-layouts';
+import { setupLayouts, LayoutRouter, setPageProps, setPageComponent } from 'virtual:generated-layouts';
 
 // Register the getStaticPaths props the build embedded for this page, so
 // hydration renders with the same props the server used (#73).
@@ -201,9 +201,13 @@ if (embeddedProps && embeddedProps.path) {
 // Apply layouts to routes (annotates routes with layout info)
 const layoutRoutes = setupLayouts(routes);
 
+// Loads each page's chunk before the router shows the page (#245). In dev,
+// and for pages the build could not split, there is nothing to wait for.
+const pages = createPageLoader(layoutRoutes, setPageComponent);
+
 // Create router with browser history
 const router = createRouter({
-    history: createWebHistory({ base: '${config.base || '/'}' }),
+    history: pages.history(createWebHistory({ base: '${config.base || '/'}' })),
     routes: layoutRoutes,
     scrollBehavior(to, from, savedPosition) {
         if (savedPosition) return savedPosition;
@@ -217,27 +221,42 @@ const App = component(() => {
     return () => <LayoutRouter />;
 });
 
-// Hydrate the server-rendered HTML
-defineApp(<App />)
-    .use(router)
-    .use(ssrClientPlugin)
-    .hydrate('#app');
+pages.install(router);
 
+// Hydrate the server-rendered HTML, once the opened page is there: hydrating
+// without it would throw its content away. If it can't be loaded, the page
+// stays as the server rendered it and its links are normal page loads.
+const opened = location.pathname.slice(${(config.base || '/').replace(/\/+$/, '').length}) || '/';
+pages.load(opened).then(
+    () => {
+        defineApp(<App />)
+            .use(router)
+            .use(ssrClientPlugin)
+            .hydrate('#app');
+        startNavigation();
+    },
+    (error) => console.error('[sigx-ssg] This page could not be loaded; it stays static.', error)
+).then(startEnhancements);
+
+function startNavigation() {
 ${spaNavEnabled ? `// Route internal anchor clicks (incl. MDX content links) through the
 // router instead of full page reloads (#35). The pushed path is normalised to
 // the configured trailingSlash so SPA nav matches the 301 canonical URL (#163).
 // Opt out per link with \`data-no-spa\`, or globally with \`spaNavigation: false\`.
 installSpaNavigation(router, { base: '${config.base || '/'}', trailingSlash: '${config.trailingSlash || 'always'}' });
 ` : ''}
+${prefetchEnabled ? `// Enable link prefetching for faster navigation
+setupPrefetch({ delay: ${prefetchDelay}${spaNavEnabled ? ', load: pages.prefetch' : ''} });` : ''}
+}
+
+function startEnhancements() {
 // Enable the npm/pnpm/yarn/bun switcher on install code blocks. Runs after
 // hydration so it never races the framework; on pages with no install fences it
 // just registers its (cheap) page-wide listeners and does no visible work.
 installPackageManagerSwitcher();
 // Copy buttons on code windows (#65) — same delegated, hydration-safe pattern.
 installCodeCopy();
-
-${prefetchEnabled ? `// Enable link prefetching for faster navigation
-setupPrefetch({ delay: ${prefetchDelay} });` : ''}
+}
 `;
 }
 

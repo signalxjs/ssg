@@ -9,8 +9,15 @@ declare module 'virtual:ssg-routes' {
     export interface SSGRouteRecord {
         path: string;
         name: string;
-        file: string;
+        /** Absent for a split page. */
+        file?: string;
+        /** The page component; for a split page, a function that imports its chunk. */
         component: unknown;
+        /**
+         * Set in the client build when the page is its own chunk. `headings`
+         * are on `meta` once that chunk has loaded.
+         */
+        split?: boolean;
         meta: Record<string, unknown> & { headings?: unknown };
         layout?: string;
     }
