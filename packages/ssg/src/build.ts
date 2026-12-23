@@ -23,6 +23,7 @@ import { normalizeFrontmatter } from './mdx/frontmatter';
 import { collectPaths, getOutputPath, type PathToRender } from './collect-paths';
 import { injectIntoTemplate } from './template';
 import { registerProcessCleanup } from './cleanup';
+import { injectPageAssets, splitPagesPlugin } from './vite/split-pages';
 import { hasViteConfigFile, assembleZeroConfigPlugins, ZERO_CONFIG_OXC } from './vite/zero-config';
 import { discoverLayouts } from './layouts/index';
 import { writeSitemap } from './sitemap';
@@ -195,9 +196,8 @@ export async function build(options: BuildOptions = {}): Promise<BuildResult> {
             (buildConfigs.ssr as any).oxc = ZERO_CONFIG_OXC;
         }
 
-        await vite.build(buildConfigs.client);
-
-        // Build SSR bundle
+        // Build the SSR bundle first: it evaluates every page's meta, which
+        // the client build then writes into its route table as data (#245).
         ssrOutDir = buildConfigs.ssr.build!.outDir!;
         await vite.build(buildConfigs.ssr);
 
@@ -208,6 +208,16 @@ export async function build(options: BuildOptions = {}): Promise<BuildResult> {
         const ssrEntryName = ssrEntryBasename + '.js';
         const entryPath = path.join(ssrOutDir, ssrEntryName);
         const entryModule = await import(pathToFileURL(entryPath).href);
+
+        const splitPages = splitPagesPlugin(
+            new Map(
+                Array.isArray(entryModule.routeMetas)
+                    ? entryModule.routeMetas.map((r: { path: string; meta?: unknown }) => [r.path, r.meta] as const)
+                    : []
+            )
+        );
+        buildConfigs.client.plugins = [...(buildConfigs.client.plugins ?? []), splitPages];
+        await vite.build(buildConfigs.client);
 
         // Overwrite scan-time meta with the bundle's authoritative meta (#205).
         // The runtime merge order is Module.meta > default.frontmatter >
@@ -307,7 +317,11 @@ export async function build(options: BuildOptions = {}): Promise<BuildResult> {
                 const headTags =
                     generateHeadTags(pathInfo, resolvedConfig) +
                     pagePropsScript(pathInfo.path, pathInfo.props);
-                let html = injectIntoTemplate(template, appHtml, headTags);
+                let html = injectPageAssets(
+                    injectIntoTemplate(template, appHtml, headTags),
+                    splitPages.api.assetsOf(pathInfo.route.file),
+                    resolvedConfig.base || '/'
+                );
 
                 // transformHtml hook (#58) — runs inside the try, so a
                 // throwing hook fails the build like a failed render.

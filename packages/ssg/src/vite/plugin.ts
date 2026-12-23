@@ -12,11 +12,12 @@
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 import path from 'node:path';
 import fs from 'node:fs';
-import type { SSGConfig } from '../types';
+import type { SSGConfig, SSGRoute } from '../types';
 import { defineSSGConfig, loadConfig } from '../config';
 import { scanPages } from '../routing/scanner';
 import { matchRoute } from '../routing/resolver';
-import { generateRoutesModule, generateLazyRoutesModule, VIRTUAL_ROUTES_ID, RESOLVED_VIRTUAL_ROUTES_ID } from '../routing/virtual';
+import { SPLIT_PAGES_PLUGIN, type SplitPagesPlugin } from './split-pages';
+import { generateRoutesModule, generateLazyRoutesModule, generateSplitRoutesModule, VIRTUAL_ROUTES_ID, RESOLVED_VIRTUAL_ROUTES_ID } from '../routing/virtual';
 import { generateNavigationModule, VIRTUAL_NAVIGATION_ID, RESOLVED_VIRTUAL_NAVIGATION_ID } from '../routing/virtual-navigation';
 import { discoverLayouts } from '../layouts/resolver';
 import { generateLayoutsModule, VIRTUAL_LAYOUTS_ID, RESOLVED_VIRTUAL_LAYOUTS_ID } from '../layouts/virtual';
@@ -83,6 +84,17 @@ export function ssgPlugin(options: SSGPluginOptions = {}): Plugin[] {
     // config change needs a dev-server restart, like other config edits.
     let dataCache: Promise<string> | null = null;
     
+    // The route table: lazy in dev, one chunk per page in the client build
+    // that build() runs with the split-pages plugin (#245), static otherwise.
+    // A custom client entry has no page loader, so it keeps static pages.
+    function routesCode(routes: SSGRoute[]): string {
+        if (config.command === 'serve') return generateLazyRoutesModule(routes, ssgConfig, root);
+        const split = config.plugins.find((plugin) => plugin.name === SPLIT_PAGES_PLUGIN) as SplitPagesPlugin | undefined;
+        return split && entryDetection.useVirtualClient
+            ? generateSplitRoutesModule(routes, ssgConfig, split.api.metas, root)
+            : generateRoutesModule(routes, ssgConfig, root);
+    }
+
     // Cache for frontmatter hashes to detect changes
     const frontmatterHashCache = new Map<string, string>();
 
@@ -329,9 +341,7 @@ export function ssgPlugin(options: SSGPluginOptions = {}): Plugin[] {
                     const routes = await scanPages(ssgConfig, root);
                     seedFrontmatterCache(routes);
                     // Use lazy loading in dev mode for proper HMR and MDX processing
-                    const code = config.command === 'serve'
-                        ? generateLazyRoutesModule(routes, ssgConfig, root)
-                        : generateRoutesModule(routes, ssgConfig, root);
+                    const code = routesCode(routes);
                     routesCache = { routes, code };
                 }
                 return routesCache.code;
@@ -354,10 +364,7 @@ export function ssgPlugin(options: SSGPluginOptions = {}): Plugin[] {
                     if (!routesCache) {
                         const routes = await scanPages(ssgConfig, root);
                         seedFrontmatterCache(routes);
-                        const routesCode = config.command === 'serve'
-                            ? generateLazyRoutesModule(routes, ssgConfig, root)
-                            : generateRoutesModule(routes, ssgConfig, root);
-                        routesCache = { routes, code: routesCode };
+                        routesCache = { routes, code: routesCode(routes) };
                     }
                     const isDev = config.command === 'serve';
                     const code = generateNavigationModule(routesCache.routes, ssgConfig, isDev);

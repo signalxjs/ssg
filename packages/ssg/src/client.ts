@@ -39,9 +39,13 @@ export function prefetch(path: string): void {
 
 /**
  * Setup prefetch on link hover
+ *
+ * `load` replaces the default, which prefetches the target's HTML document:
+ * the generated client entry passes the page loader's `prefetch`, because a
+ * click there needs the page's chunk and not its document.
  */
-export function setupPrefetch(options: { delay?: number } = {}): void {
-    const { delay = 100 } = options;
+export function setupPrefetch(options: { delay?: number; load?: (href: string) => void } = {}): void {
+    const { delay = 100, load = prefetch } = options;
     const prefetched = new Set<string>();
 
     document.addEventListener('mouseover', (event) => {
@@ -57,7 +61,7 @@ export function setupPrefetch(options: { delay?: number } = {}): void {
         // Delay prefetch slightly to avoid unnecessary requests
         const timeoutId = setTimeout(() => {
             prefetched.add(href);
-            prefetch(href);
+            load(href);
         }, delay);
 
         anchor.addEventListener(
@@ -87,6 +91,127 @@ export function getInitialState<T = Record<string, unknown>>(): T | null {
     } catch {
         return null;
     }
+}
+
+// ============================================================================
+// Split pages (#245)
+// ============================================================================
+
+/** A route of `virtual:ssg-routes`, as far as the page loader reads it. */
+export interface SplitRoute {
+    path: string;
+    component: unknown;
+    /** Set when `component` is a function that imports the page's chunk. */
+    split?: boolean;
+    meta?: Record<string, unknown>;
+}
+
+/** The slices of the router and its history the page loader needs. */
+export interface PageLoaderRouter {
+    resolve(path: string): { matched: ReadonlyArray<{ path: string }> };
+    beforeResolve(guard: (to: { fullPath: string }) => Promise<boolean>): unknown;
+}
+type HistoryListener<S> = (to: string, from: string, state: S) => void;
+export interface PageLoaderHistory<S = any> {
+    listen(listener: HistoryListener<S>): () => void;
+    createHref(path: string): string;
+}
+
+export interface PageLoader {
+    /** Wrap the router's history, so Back and Forward wait for the page too. */
+    history<H extends PageLoaderHistory>(history: H): H;
+    /** Attach to the router: from here on, a navigation waits for its page. */
+    install(router: PageLoaderRouter): void;
+    /** Load the page a path leads to. Resolves at once when it is there. */
+    load(path: string): Promise<void>;
+    /** Load a link's page ahead of the click; failures are ignored. */
+    prefetch(href: string): void;
+}
+
+/**
+ * Loads a page's chunk before the router shows it.
+ *
+ * The previous page stays until the next one has arrived, and only the latest
+ * of several quick navigations is shown. A chunk that cannot be loaded, as
+ * after a deploy that removed it, turns the navigation into a normal page load.
+ */
+export function createPageLoader(
+    routes: readonly SplitRoute[],
+    register: (routePattern: string, component: unknown) => void
+): PageLoader {
+    const byPattern = new Map(routes.filter((route) => route.split).map((route) => [route.path, route]));
+    const loading = new Map<string, Promise<void>>();
+    let router: PageLoaderRouter | undefined;
+    let base: PageLoaderHistory | undefined;
+    let latest = 0;
+
+    /** The pending load for a path, or undefined when its page is there. */
+    function pending(path: string): Promise<void> | undefined {
+        const pattern = router?.resolve(path).matched.at(-1)?.path;
+        const route = pattern === undefined ? undefined : byPattern.get(pattern);
+        if (!route) return undefined;
+        let promise = loading.get(route.path);
+        if (!promise) {
+            promise = (route.component as () => Promise<Record<string, unknown>>)().then(
+                (module) => {
+                    // The router hands out this very meta object, so whoever
+                    // reads the route's meta sees the headings.
+                    (route.meta ??= {}).headings = module.headings ?? [];
+                    register(route.path, module.default || module);
+                    byPattern.delete(route.path);
+                },
+                (error) => {
+                    loading.delete(route.path); // a later try may succeed
+                    throw error;
+                }
+            );
+            loading.set(route.path, promise);
+        }
+        return promise;
+    }
+
+    return {
+        history(history) {
+            base = history;
+            const listen = history.listen.bind(history);
+            history.listen = (listener: HistoryListener<any>) =>
+                listen((to, from, state) => {
+                    const id = ++latest;
+                    const page = pending(to);
+                    // Nothing to wait for: stay synchronous, the router relies
+                    // on it for its own push and replace.
+                    if (!page) return listener(to, from, state);
+                    page.then(
+                        () => {
+                            if (id === latest) listener(to, from, state);
+                        },
+                        () => location.reload() // the URL has changed already
+                    );
+                });
+            return history;
+        },
+        install(target) {
+            router = target;
+            target.beforeResolve(async (to) => {
+                const id = ++latest;
+                try {
+                    await pending(to.fullPath);
+                } catch {
+                    if (id === latest) location.assign(base?.createHref(to.fullPath) ?? to.fullPath);
+                    return false;
+                }
+                return id === latest;
+            });
+        },
+        load: async (path) => pending(path),
+        prefetch(href) {
+            const url = new URL(href, location.href);
+            if (url.origin !== location.origin) return;
+            const root = base?.createHref('/').replace(/\/$/, '') ?? '';
+            if (!url.pathname.startsWith(root + '/')) return;
+            pending(url.pathname.slice(root.length))?.catch(() => {});
+        },
+    };
 }
 
 // ============================================================================

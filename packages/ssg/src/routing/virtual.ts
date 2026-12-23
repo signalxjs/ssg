@@ -106,6 +106,65 @@ export default routes;
 }
 
 /**
+ * Whether a value survives being written into a module as JSON: plain data all
+ * the way down. A Date, a function or a component does not.
+ */
+function isPlainData(value: unknown): boolean {
+    if (value === null || value === undefined) return true;
+    if (typeof value === 'string' || typeof value === 'boolean') return true;
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (typeof value !== 'object') return false;
+    if (Array.isArray(value)) return value.every((item) => item !== undefined && isPlainData(item));
+    const proto = Object.getPrototypeOf(value);
+    return (proto === Object.prototype || proto === null) && Object.values(value).every(isPlainData);
+}
+
+/**
+ * Generate the routes module of the production client build: each page is its
+ * own chunk, loaded when it is opened (#245).
+ *
+ * `metas` holds each route's meta as the SSR bundle evaluated it, so meta that
+ * a `.tsx` page computes is right here too. A route whose meta is missing or
+ * is not plain data is imported statically, as every page used to be.
+ *
+ * `headings` stay in the page's chunk: only the open page needs them, and the
+ * page loader puts them on the route's meta when it arrives.
+ */
+export function generateSplitRoutesModule(
+    routes: SSGRoute[],
+    config: SSGConfig,
+    metas: ReadonlyMap<string, unknown>,
+    root?: string
+): string {
+    const splitable = (route: SSGRoute): boolean => {
+        const meta = metas.get(route.path);
+        if (!meta || typeof meta !== 'object') return false;
+        const { headings: _headings, ...rest } = meta as Record<string, unknown>;
+        return isPlainData(rest);
+    };
+    const staticRoutes = routes.filter((route) => !splitable(route));
+    const splitRoutes = routes.filter(splitable).map((route) => {
+        const { headings: _headings, ...meta } = metas.get(route.path) as Record<string, unknown>;
+        return `
+    {
+        path: ${JSON.stringify(route.path)},
+        name: ${JSON.stringify(route.name)},
+        component: () => import(${JSON.stringify(normalizePath(route.file))}),
+        split: true,
+        meta: ${JSON.stringify(meta)},
+        layout: ${JSON.stringify(meta.layout || fallbackLayout(route.path, config))},
+    }`;
+    });
+
+    return `${generateRoutesModule(staticRoutes, config, root).replace('const routes = [', 'const staticRoutes = [').replace('export default routes;\n', '')}
+const routes = [...staticRoutes, ${splitRoutes.join(',')}
+];
+
+export default routes;
+`;
+}
+
+/**
  * Generate lazy-loading routes module (for development with HMR)
  */
 export function generateLazyRoutesModule(routes: SSGRoute[], config: SSGConfig, root?: string): string {

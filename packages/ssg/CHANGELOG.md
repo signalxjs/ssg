@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **A page of a built site downloads only itself** ([#245](https://github.com/signalxjs/ssg/issues/245)). The client build used to put all pages into one file that every page loaded. Each page is its own chunk now, and its HTML links that chunk and its styles. On sigx.dev, with 985 pages, a first visit loads about 260 kB of compressed JavaScript instead of 3,184 kB.
+  - Clicking a link keeps the old page until the new one is there. Hovering a link loads the page's chunk, where it used to prefetch the HTML. If a chunk can't be loaded, for example after a new deploy, the click becomes a normal page load.
+  - A `.tsx` page whose `meta` holds something other than plain data, such as a `Date` or a function, is still loaded with every page.
+  - Styles that only one page imports load with that page, no longer on all of them.
+  - Sites with their own client entry (`src/main.tsx`, `clientEntry`) keep the old behaviour.
+  - In the generated client entry, routes from `virtual:ssg-routes` have no `file`, and `meta.headings` only once their page has loaded.
 - **Dependency refresh.** `remark-mdx-frontmatter` moves to `^5.2.0`, `shiki` to `^4.8.2`, plus minor and patch bumps of the other dependencies. Peer dependency ranges are unchanged.
 
 ## [0.22.0] - 2026-09-19
