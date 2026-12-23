@@ -10,12 +10,13 @@ packages:
 # is a SIBLING, not core: it tracks its own release line and `pnpm sync:core`
 # does not touch it, so bump it by hand to the release aligned to the same core
 # minor as the entries above.
-# `catalog:` refs rewrite to these concrete ranges on `pnpm pack`/publish
-# (deps, devDeps, and peerDeps alike).
+# `catalog:` refs rewrite to these concrete ranges on `pnpm pack`/publish. The
+# core peers don't use them: their ranges (`^1.0.0`) are written out in the
+# package manifests, so a new core minor here doesn't raise them.
 catalog:
-  sigx: ^1.0.0
-  '@sigx/server-renderer': ^1.0.0
-  '@sigx/vite': ^1.0.0
+  sigx: ^1.1.0
+  '@sigx/server-renderer': ^1.1.0
+  '@sigx/vite': ^1.1.0
   '@sigx/router': ^0.13.0
 
 onlyBuiltDependencies:
