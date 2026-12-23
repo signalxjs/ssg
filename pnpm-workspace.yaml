@@ -13,9 +13,9 @@ packages:
 # `catalog:` refs rewrite to these concrete ranges on `pnpm pack`/publish
 # (deps, devDeps, and peerDeps alike).
 catalog:
-  sigx: ^1.0.0
-  '@sigx/server-renderer': ^1.0.0
-  '@sigx/vite': ^1.0.0
+  sigx: ^1.1.0
+  '@sigx/server-renderer': ^1.1.0
+  '@sigx/vite': ^1.1.0
   '@sigx/router': ^0.13.0
 
 onlyBuiltDependencies:
