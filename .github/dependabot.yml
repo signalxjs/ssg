@@ -26,6 +26,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@vitest/*"
         update-types: ["version-update:semver-major"]
+      # v6 states Node >= 22; ssg still tests on Node 20.
+      - dependency-name: remark-mdx-frontmatter
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
