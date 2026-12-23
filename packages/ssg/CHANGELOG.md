@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-23
+
 ### Changed
 
 - **A page of a built site downloads only itself** ([#245](https://github.com/signalxjs/ssg/issues/245)). The client build used to put all pages into one file that every page loaded. Each page is its own chunk now, and its HTML links that chunk and its styles. On sigx.dev, with 985 pages, a first visit loads about 260 kB of compressed JavaScript instead of 3,184 kB.

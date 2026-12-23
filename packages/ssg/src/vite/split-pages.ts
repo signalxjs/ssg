@@ -84,8 +84,10 @@ export function injectPageAssets(html: string, assets: PageAssets | undefined, b
     const end = html.indexOf('</head>');
     if (end < 0) return html;
     const head = html.slice(0, end);
+    // A site may write its base as '/docs'; Vite's own links have the slash.
+    const root = base.replace(/\/*$/, '/');
     const link = (rel: string, file: string): string =>
-        head.includes(`${file}"`) ? '' : `<link rel="${rel}" crossorigin href="${base}${file}">\n`;
+        head.includes(`"${root}${file}"`) ? '' : `<link rel="${rel}" crossorigin href="${root}${file}">\n`;
     const links = assets.css.map((file) => link('stylesheet', file)).join('') +
         assets.js.map((file) => link('modulepreload', file)).join('');
     return head + links + html.slice(end);

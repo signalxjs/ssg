@@ -24,9 +24,9 @@ describe('split pages', () => {
         expect(plugin.api.assetsOf('/other.mdx')).toBeUndefined();
     });
 
-    it('links them under the base, without repeating the template', () => {
+    it.each(['/docs/', '/docs'])('links them under the base %s, without repeating the template', (base) => {
         const html = '<head><link rel="modulepreload" href="/docs/assets/shared.js"></head><body></head></body>';
-        const out = injectPageAssets(html, plugin.api.assetsOf('C:/site/page.mdx'), '/docs/');
+        const out = injectPageAssets(html, plugin.api.assetsOf('C:/site/page.mdx'), base);
         expect(out.split('assets/shared.js')).toHaveLength(2);
         expect(out).toContain('<link rel="stylesheet" crossorigin href="/docs/assets/part.css">\n<link rel="stylesheet" crossorigin href="/docs/assets/page.css">');
         expect(out).toContain('<link rel="modulepreload" crossorigin href="/docs/assets/page.js">');

@@ -28,7 +28,7 @@ function setup() {
     });
     const shown: string[] = [];
     history.listen((to) => shown.push(to));
-    return { chunks, routes, registered, pages, shown, go: (path: string) => guard({ fullPath: path }), pop: (to: string) => emit(to, '', null) };
+    return { chunks, routes, registered, pages, history, shown, go: (path: string) => guard({ fullPath: path }), pop: (to: string) => emit(to, '', null) };
 }
 const flush = () => new Promise((resolve) => setTimeout(resolve));
 afterEach(() => vi.restoreAllMocks());
@@ -76,6 +76,19 @@ describe('createPageLoader', () => {
         t.chunks['/a'].resolve({ default: 'A' });
         await flush();
         expect(t.shown).toEqual(['/b']);
+    });
+
+    it('tells every listener on the history, and stops when asked', async () => {
+        const t = setup();
+        const second: string[] = [];
+        const stop = t.history.listen((to) => second.push(to));
+        t.pop('/a');
+        t.chunks['/a'].resolve({ default: 'A' });
+        await flush();
+        expect([t.shown, second]).toEqual([['/a'], ['/a']]);
+        stop();
+        t.pop('/eager');
+        expect([t.shown, second]).toEqual([['/a', '/eager'], ['/a']]);
     });
 
     it('turns a click into a page load when the chunk is gone, and may try again', async () => {

@@ -113,7 +113,7 @@ export interface PageLoaderRouter {
 }
 type HistoryListener<S> = (to: string, from: string, state: S) => void;
 export interface PageLoaderHistory<S = any> {
-    listen(listener: HistoryListener<S>): () => void;
+    listen(listener: HistoryListener<S>): () => unknown;
     createHref(path: string): string;
 }
 
@@ -173,21 +173,27 @@ export function createPageLoader(
     return {
         history(history) {
             base = history;
-            const listen = history.listen.bind(history);
-            history.listen = (listener: HistoryListener<any>) =>
-                listen((to, from, state) => {
-                    const id = ++latest;
-                    const page = pending(to);
-                    // Nothing to wait for: stay synchronous, the router relies
-                    // on it for its own push and replace.
-                    if (!page) return listener(to, from, state);
-                    page.then(
-                        () => {
-                            if (id === latest) listener(to, from, state);
-                        },
-                        () => location.reload() // the URL has changed already
-                    );
-                });
+            // One subscription for all listeners, so an event counts once: an
+            // app can listen on the router's history as well.
+            const listeners = new Set<HistoryListener<any>>();
+            history.listen((to, from, state) => {
+                const id = ++latest;
+                const page = pending(to);
+                const emit = (): void => listeners.forEach((listener) => listener(to, from, state));
+                // Nothing to wait for: stay synchronous, the router relies on
+                // it for its own push and replace.
+                if (!page) return emit();
+                page.then(
+                    () => {
+                        if (id === latest) emit();
+                    },
+                    () => location.reload() // the URL has changed already
+                );
+            });
+            history.listen = (listener: HistoryListener<any>) => {
+                listeners.add(listener);
+                return () => listeners.delete(listener);
+            };
             return history;
         },
         install(target) {
