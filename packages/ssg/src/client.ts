@@ -365,7 +365,10 @@ export function createPageHead(options: PageHeadOptions = {}): PageHead {
 
                 const page = options.prerendered === false
                     ? Promise.reject(new Error('not prerendered'))
-                    : fetch(base + to.path, { signal, headers: { accept: 'text/html' } }).then((response) => {
+                    // With the origin: a path that starts with `//` would name another host.
+                    : fetch(location.origin + base + to.path, { signal, headers: { accept: 'text/html' } }).then((response) => {
+                          // These tags go into the document, so only from the site itself.
+                          if (response.url && new URL(response.url).origin !== location.origin) throw new Error('redirected away');
                           // A 404 page has a head of its own, so the status doesn't matter.
                           if (!response.headers.get('content-type')?.includes('html')) throw new Error('not a page');
                           return response.text();

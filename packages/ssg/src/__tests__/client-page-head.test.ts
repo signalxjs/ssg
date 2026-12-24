@@ -55,7 +55,7 @@ let fetched: ReturnType<typeof vi.fn>;
 beforeEach(() => {
     vi.useFakeTimers();
     fetched = vi.fn(async (url: string) => {
-        const page = PAGES[url.replace('/base', '')];
+        const page = PAGES[new URL(url).pathname.replace('/base', '')];
         if (!page) throw new TypeError('offline');
         return new Response(html(page), { headers: { 'content-type': 'text/html; charset=utf-8' } });
     });
@@ -171,7 +171,7 @@ describe('createPageHead', () => {
         const t = setup({ base: '/base/' });
         t.go('/b/');
         await vi.advanceTimersByTimeAsync(200);
-        expect(fetched.mock.calls[0][0]).toBe('/base/b/');
+        expect(fetched.mock.calls[0][0]).toBe(location.origin + '/base/b/');
         expect(document.title).toBe('B · Site');
         uninstall();
         const dev = setup({ prerendered: false });
@@ -179,5 +179,23 @@ describe('createPageHead', () => {
         await vi.advanceTimersByTimeAsync(200);
         expect(fetched).toHaveBeenCalledTimes(1);
         expect(document.title).toBe('B');
+    });
+
+    it('reads tags only from the site itself', async () => {
+        const t = setup();
+        t.go('//other.example/x/', undefined, 'X');
+        await vi.advanceTimersByTimeAsync(200);
+        expect(fetched.mock.calls[0][0]).toBe(location.origin + '//other.example/x/');
+        expect(document.title).toBe('X');
+
+        // The site's own address, but the answer came from somewhere else.
+        const answer = new Response(html(PAGES['/b/']), { headers: { 'content-type': 'text/html' } });
+        Object.defineProperty(answer, 'url', { value: 'https://other.example/b/' });
+        fetched.mockResolvedValueOnce(answer);
+        t.go('/b/', undefined, 'B');
+        await vi.advanceTimersByTimeAsync(200);
+        expect(document.title).toBe('B');
+        expect(content('meta[name=description]')).toEqual(['about a']);
+        expect(region()).toBe('B');
     });
 });
