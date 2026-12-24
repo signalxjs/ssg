@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { generateServerEntry } from '../virtual-entries';
+import { generateClientEntry, generateServerEntry } from '../virtual-entries';
 
 describe('generateServerEntry — getStaticPathsForRoute (#46)', () => {
     const code = generateServerEntry({ base: '/' });
@@ -17,5 +17,19 @@ describe('generateServerEntry — getStaticPathsForRoute (#46)', () => {
     it('exports getStaticPathsForRoute resolving against the routes module', () => {
         expect(code).toContain('export async function getStaticPathsForRoute(');
         expect(code).toContain('getStaticPaths');
+    });
+});
+
+describe('generateClientEntry — page head (#200)', () => {
+    const code = generateClientEntry({ base: '/docs/', site: { title: "It's \"mine\"" } }, {
+        useVirtualClient: true, useVirtualServer: true, useVirtualHtml: true,
+    } as Parameters<typeof generateClientEntry>[1]);
+
+    it('creates the page head before the router and installs it with the navigation', () => {
+        const created = code.indexOf('const head = createPageHead(');
+        expect(created).toBeGreaterThan(0);
+        expect(created).toBeLessThan(code.indexOf('const router = createRouter('));
+        expect(code.indexOf('head.install(router)')).toBeGreaterThan(code.indexOf('function startNavigation()'));
+        expect(code).toContain(`createPageHead({ base: '/docs/', siteTitle: "It's \\"mine\\"", prerendered: import.meta.env.PROD })`);
     });
 });
