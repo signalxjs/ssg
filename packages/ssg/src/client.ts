@@ -109,7 +109,7 @@ export interface SplitRoute {
 /** The slices of the router and its history the page loader needs. */
 export interface PageLoaderRouter {
     resolve(path: string): { matched: ReadonlyArray<{ path: string }> };
-    beforeResolve(guard: (to: { fullPath: string }) => Promise<boolean>): unknown;
+    beforeResolve(guard: (to: { fullPath: string }) => boolean | Promise<boolean>): unknown;
 }
 type HistoryListener<S> = (to: string, from: string, state: S) => void;
 export interface PageLoaderHistory<S = any> {
@@ -198,15 +198,20 @@ export function createPageLoader(
         },
         install(target) {
             router = target;
-            target.beforeResolve(async (to) => {
+            target.beforeResolve((to) => {
                 const id = ++latest;
-                try {
-                    await pending(to.fullPath);
-                } catch {
-                    if (id === latest) location.assign(base?.createHref(to.fullPath) ?? to.fullPath);
-                    return false;
-                }
-                return id === latest;
+                const page = pending(to.fullPath);
+                // Nothing to wait for: answer at once. The first navigation of
+                // every visit is one of these, and core warns in development
+                // about a guard that returns a Promise.
+                if (!page) return true;
+                return page.then(
+                    () => id === latest,
+                    () => {
+                        if (id === latest) location.assign(base?.createHref(to.fullPath) ?? to.fullPath);
+                        return false;
+                    }
+                );
             });
         },
         load: async (path) => pending(path),

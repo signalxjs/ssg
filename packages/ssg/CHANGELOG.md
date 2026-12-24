@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A built site contains the production builds of sigx again** ([#247](https://github.com/signalxjs/ssg/issues/247)). A site without a `base` in `ssg.config.ts`, built without `NODE_ENV` set, got the development builds: larger, slower, and with development warnings in the console. On sigx.dev a page now loads about 10 kB less compressed JavaScript. For such a site `import.meta.env.DEV` is `false` in the build now, and `import.meta.env.PROD` is `true`; it was the other way round.
+- The generated client entry no longer sets off core's warning about an async callback in `app.runWithContext` when a page loads.
+
+### Added
+
+- `ssg build` warns when `NODE_ENV` is set to something other than `production`, since the site then contains development code.
+
 ## [0.23.0] - 2026-12-23
 
 ### Changed

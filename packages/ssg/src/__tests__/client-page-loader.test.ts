@@ -21,14 +21,14 @@ function setup() {
         listen: (listener) => { emit = listener; return () => {}; },
         createHref: (path) => '/base' + path,
     });
-    let guard!: (to: { fullPath: string }) => Promise<boolean>;
+    let guard!: (to: { fullPath: string }) => boolean | Promise<boolean>;
     pages.install({
         resolve: (path) => ({ matched: routes.filter((r) => r.path === path.split(/[?#]/)[0].replace(/(.)\/$/, '$1')) }),
         beforeResolve: (g) => { guard = g; },
     });
     const shown: string[] = [];
     history.listen((to) => shown.push(to));
-    return { chunks, routes, registered, pages, history, shown, go: (path: string) => guard({ fullPath: path }), pop: (to: string) => emit(to, '', null) };
+    return { chunks, routes, registered, pages, history, shown, guard: (path: string) => guard({ fullPath: path }), go: async (path: string) => guard({ fullPath: path }), pop: (to: string) => emit(to, '', null) };
 }
 const flush = () => new Promise((resolve) => setTimeout(resolve));
 afterEach(() => vi.restoreAllMocks());
@@ -55,6 +55,16 @@ describe('createPageLoader', () => {
         expect(await t.go('/unknown')).toBe(true);
         t.pop('/eager');
         expect(t.shown).toEqual(['/eager']); // synchronous: the router relies on it
+    });
+
+    it('answers without a promise when there is nothing to load (#247)', async () => {
+        const t = setup();
+        expect(t.guard('/eager')).toBe(true);
+        const first = t.guard('/a');
+        expect(first).toBeInstanceOf(Promise);
+        t.chunks['/a'].resolve({ default: 'A' });
+        await first;
+        expect(t.guard('/a')).toBe(true);
     });
 
     it('shows only the latest of several navigations', async () => {

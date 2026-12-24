@@ -12,6 +12,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import { execFile } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,14 +40,50 @@ function read(...segments: string[]): string {
     return segments[segments.length - 1].endsWith('.html') ? raw.replace(/<!--t-->/g, '') : raw;
 }
 
+/** What a user's shell has. Vitest sets NODE_ENV to 'test', which a child process inherits. */
+function envWithoutNodeEnv(): NodeJS.ProcessEnv {
+    const { NODE_ENV: _nodeEnv, ...env } = process.env;
+    return env;
+}
+
+/** All of the development build of `@sigx/runtime-core` that the example resolves. */
+function coreDevBuild(): string {
+    const fromSigx = createRequire(fs.realpathSync(path.join(EXAMPLE_DIR, 'node_modules', 'sigx', 'package.json')));
+    const dist = path.dirname(fromSigx.resolve('@sigx/runtime-core'));
+    return fs
+        .readdirSync(dist)
+        .filter((file) => file.endsWith('.js') && !file.endsWith('.prod.js'))
+        .map((file) => fs.readFileSync(path.join(dist, file), 'utf-8'))
+        .join('\n');
+}
+
 describe.skipIf(!ssgDistBuilt)('examples/basic — end-to-end production build', () => {
+    let log = '';
+
     beforeAll(async () => {
         fs.rmSync(DIST, { recursive: true, force: true });
-        await execFileAsync(process.execPath, ['build.mjs'], {
+        ({ stdout: log } = await execFileAsync(process.execPath, ['build.mjs'], {
             cwd: EXAMPLE_DIR,
             timeout: 180_000,
-        });
+            env: envWithoutNodeEnv(),
+        }));
     }, 200_000);
+
+    it('bundles the production builds of sigx when NODE_ENV is unset (#247)', () => {
+        const assets = path.join(DIST, 'assets');
+        const js = fs
+            .readdirSync(assets)
+            .filter((file) => file.endsWith('.js'))
+            .map((file) => fs.readFileSync(path.join(assets, file), 'utf-8'))
+            .join('\n');
+        // Text of a warning that core only gives in its development build. The
+        // first check proves the text is still there to look for.
+        const devOnly = 'app.runWithContext(fn) got a callback';
+        expect(coreDevBuild().includes(devOnly)).toBe(true);
+        expect(js).not.toBe('');
+        expect(js.includes(devOnly)).toBe(false);
+        expect(log).not.toContain('NODE_ENV');
+    });
 
     it('renders static pages with content and head tags', () => {
         const home = read('index.html');
