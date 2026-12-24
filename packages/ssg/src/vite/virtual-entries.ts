@@ -187,7 +187,7 @@ export function generateClientEntry(config: SSGConfig, detection: EntryDetection
 ${cssImport}${additionalImportsBlock}
 import { defineApp, component } from 'sigx';
 import { createRouter, createWebHistory } from '@sigx/router';
-import { ssrClientPlugin, createPageLoader, installPackageManagerSwitcher, installCodeCopy${spaNavEnabled ? ', installSpaNavigation' : ''}${prefetchEnabled ? ', setupPrefetch' : ''} } from '@sigx/ssg/client';
+import { ssrClientPlugin, createPageLoader, createPageHead, installPackageManagerSwitcher, installCodeCopy${spaNavEnabled ? ', installSpaNavigation' : ''}${prefetchEnabled ? ', setupPrefetch' : ''} } from '@sigx/ssg/client';
 import routes from 'virtual:ssg-routes';
 import { setupLayouts, LayoutRouter, setPageProps, setPageComponent } from 'virtual:generated-layouts';
 
@@ -204,6 +204,11 @@ const layoutRoutes = setupLayouts(routes);
 // Loads each page's chunk before the router shows the page (#245). In dev,
 // and for pages the build could not split, there is nothing to wait for.
 const pages = createPageLoader(layoutRoutes, setPageComponent);
+
+// Title, the other head tags of the page, and an announcement for screen
+// readers, after each client navigation (#200). Created before the router, so
+// that it sees Back and Forward first.
+const head = createPageHead({ base: '${config.base || '/'}', siteTitle: ${JSON.stringify(config.site?.title)}, prerendered: import.meta.env.PROD });
 
 // Create router with browser history
 const router = createRouter({
@@ -239,6 +244,7 @@ pages.load(opened).then(
 ).then(startEnhancements);
 
 function startNavigation() {
+head.install(router);
 ${spaNavEnabled ? `// Route internal anchor clicks (incl. MDX content links) through the
 // router instead of full page reloads (#35). The pushed path is normalised to
 // the configured trailingSlash so SPA nav matches the 301 canonical URL (#163).

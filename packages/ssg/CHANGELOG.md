@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The title and head tags follow a client navigation** ([#200](https://github.com/signalxjs/ssg/issues/200)). After a click on a link, the tab, the history and screen readers kept the first page's title. Now the title, description, canonical link, Open Graph and Twitter tags, robots and JSON-LD become those of the new page, the same as on a full load.
+  - They come from the page's own HTML file, so a navigation makes one request more, after the page is shown.
+  - What a page sets itself, with `useHead` or `document.title`, is left alone.
+  - Not included: other tags in a page's `meta.head`.
+
+### Added
+
+- **Screen readers announce the new page** after a client navigation ([#200](https://github.com/signalxjs/ssg/issues/200)), by its title.
+- `createPageHead` in `@sigx/ssg/client` does both. Sites with their own client entry can call it.
+
 ## [0.23.1] - 2026-12-24
 
 ### Fixed

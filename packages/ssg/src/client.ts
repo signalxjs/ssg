@@ -226,6 +226,178 @@ export function createPageLoader(
 }
 
 // ============================================================================
+// Head tags and announcement on client navigation (#200)
+// ============================================================================
+
+/** The slice of the router the page head needs. */
+export interface PageHeadRouter {
+    beforeResolve(guard: () => boolean): () => void;
+    afterEach(hook: (to: PageHeadLocation, from: PageHeadLocation | null) => void): () => void;
+}
+export interface PageHeadLocation {
+    path: string;
+    meta?: { title?: unknown };
+}
+
+export interface PageHeadOptions {
+    /** The site's base path (same value as the router's history base). @default '/' */
+    base?: string;
+    /** The site's title, for a page that has none. */
+    siteTitle?: string;
+    /**
+     * Whether each page exists as an HTML file, as in a build. The dev server
+     * has none, so only the title changes there, to the one in the page's meta.
+     * @default true
+     */
+    prerendered?: boolean;
+}
+
+export interface PageHead {
+    /** Attach to the router: from here on, a navigation updates the head. Returns an uninstall function. */
+    install(router: PageHeadRouter): () => void;
+}
+
+/** The tags that describe the page, not the site, the theme or the viewport. */
+const PAGE_TAGS = [
+    'title',
+    'link[rel="canonical" i]',
+    'link[rel="alternate" i]',
+    'link[rel="prev" i]',
+    'link[rel="next" i]',
+    'meta[name="description" i]',
+    'meta[name="keywords" i]',
+    'meta[name="robots" i]',
+    'meta[name="author" i]',
+    'meta[name^="twitter:" i]',
+    'meta[property^="og:" i]',
+    'meta[property^="article:" i]',
+    'script[type="application/ld+json" i]',
+].join(',');
+
+const samePage = (a: string, b: string): boolean => a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
+
+/** What a tag is about: two tags with the same key say the same thing. */
+function tagKey(el: Element): string {
+    const name = el.getAttribute('name') ?? el.getAttribute('property') ?? el.getAttribute('rel') ?? '';
+    return `${el.localName}:${name.toLowerCase()}`;
+}
+
+/**
+ * Give the document's head the page tags of `next`. Tags that are the same
+ * stay in place. What `useHead` has set (`data-sigx-head`) wins and stays.
+ */
+function applyPageTags(next: Document, setTitle: boolean): void {
+    const wanted = new Map<string, Element>();
+    for (const el of next.head.querySelectorAll(PAGE_TAGS)) {
+        if (el.localName !== 'title') wanted.set(el.outerHTML, el);
+    }
+    const own = new Set<string>();
+    for (const el of document.head.querySelectorAll(PAGE_TAGS)) {
+        if (el.localName === 'title') continue;
+        if (el.hasAttribute('data-sigx-head')) own.add(tagKey(el));
+        else if (!wanted.delete(el.outerHTML)) el.remove();
+    }
+    for (const el of wanted.values()) {
+        if (!own.has(tagKey(el))) document.head.append(document.importNode(el, true));
+    }
+    if (setTitle && next.title) document.title = next.title;
+}
+
+/**
+ * After a client navigation, give the document the new page's title and the
+ * other head tags that describe it, and tell screen readers about the new page.
+ *
+ * The tags come from the page's own HTML file, so they are the ones a full
+ * load shows, with everything `hooks.transformHtml` did to them. If the file
+ * can't be fetched, the title falls back to the one in the page's meta. A title
+ * the page sets itself, with `useHead` for example, is left alone.
+ *
+ * Create it before the router: it has to see Back and Forward first, to know
+ * the title from before the new page rendered. Wired automatically into the
+ * generated client entry; call it yourself in custom entries.
+ */
+export function createPageHead(options: PageHeadOptions = {}): PageHead {
+    if (typeof document === 'undefined') return { install: () => () => {} };
+
+    const base = (options.base ?? '/').replace(/\/+$/, '');
+    let titleBefore = document.title;
+    let request: AbortController | undefined;
+    let region: HTMLElement | undefined;
+
+    // Both run before the router shows the page: the guard for a click, the
+    // listener for Back and Forward. Listeners on window run in the order they
+    // were added (Chromium ignores the capture flag there), so this one is added
+    // here, before the router exists.
+    const remember = (): boolean => {
+        titleBefore = document.title;
+        return true;
+    };
+    window.addEventListener('popstate', remember);
+
+    const announce = (): void => {
+        if (!region) {
+            region = document.createElement('div');
+            region.setAttribute('aria-live', 'assertive');
+            region.setAttribute('data-ssg-announcer', '');
+            region.style.cssText =
+                'position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+            document.body.append(region);
+        }
+        region.textContent = '';
+        // A region has to be in the page, and its text has to change, for a
+        // screen reader to read it. The delay gives it time to notice.
+        const { signal } = request!;
+        setTimeout(() => {
+            if (!signal.aborted) region!.textContent = document.title;
+        }, 100);
+    };
+
+    return {
+        install(router) {
+            const removeGuard = router.beforeResolve(remember);
+            const removeHook = router.afterEach((to, from) => {
+                // The first page has its tags already. Another hash or query is the same page.
+                if (!from || samePage(to.path, from.path)) return;
+                request?.abort();
+                const { signal } = (request = new AbortController());
+                const before = titleBefore;
+                const untouched = (): boolean => document.title === before;
+
+                const page = options.prerendered === false
+                    ? Promise.reject(new Error('not prerendered'))
+                    : fetch(base + to.path, { signal, headers: { accept: 'text/html' } }).then((response) => {
+                          // A 404 page has a head of its own, so the status doesn't matter.
+                          if (!response.headers.get('content-type')?.includes('html')) throw new Error('not a page');
+                          return response.text();
+                      });
+                page.then(
+                    (html) => {
+                        if (signal.aborted) return;
+                        const end = html.search(/<\/head\s*>/i);
+                        applyPageTags(new DOMParser().parseFromString(html.slice(0, end < 0 ? undefined : end), 'text/html'), untouched());
+                        announce();
+                    },
+                    () => {
+                        if (signal.aborted) return;
+                        const title = typeof to.meta?.title === 'string' && to.meta.title ? to.meta.title : options.siteTitle;
+                        if (title && untouched()) document.title = title;
+                        announce();
+                    }
+                );
+            });
+
+            return () => {
+                removeGuard();
+                removeHook();
+                window.removeEventListener('popstate', remember);
+                request?.abort();
+                region?.remove();
+            };
+        },
+    };
+}
+
+// ============================================================================
 // SPA navigation for internal anchors (#35)
 // ============================================================================
 
