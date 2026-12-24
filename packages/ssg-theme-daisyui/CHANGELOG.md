@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-24
+
+### Changed
+
+- Released together with `@sigx/ssg` 0.24.0. No source changes in this package.
+
 ## [0.23.1] - 2026-12-24
 
 ### Changed

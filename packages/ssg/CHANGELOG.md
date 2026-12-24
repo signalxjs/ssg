@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-24
+
 ### Fixed
 
 - **The title and head tags follow a client navigation** ([#200](https://github.com/signalxjs/ssg/issues/200)). After a click on a link, the tab, the history and screen readers kept the first page's title. Now the title, description, canonical link, Open Graph and Twitter tags, robots and JSON-LD become those of the new page, the same as on a full load.
