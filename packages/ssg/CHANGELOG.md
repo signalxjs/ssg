@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A page import that fails is tried once per visit** ([#254](https://github.com/signalxjs/ssg/issues/254)). With a route of your own, `component: () => import(…)`, it was asked for again without end, hundreds of times a second. Going elsewhere and back tries again.
+
 ## [0.24.1] - 2026-12-24
 
 > **A site with a broken page stops building with this version.** The build names each page and its error. Those pages were on your site before, but empty.
