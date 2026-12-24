@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A page that throws fails the build** ([#252](https://github.com/signalxjs/ssg/issues/252)), also when it is an MDX page or a plain function. Such a page was written without its content and the build passed. A misspelled component in an MDX page was enough.
+  - The build names every page that failed, with its error. Before, it only said that a component threw.
+  - In the browser the error is thrown and reaches the app's `onError`. Before, a built page went blank without a word.
+  - A site that built until now can fail with this version. The pages it names were empty.
+- A page that is a plain function gets its route params and `getStaticPaths` props the first time it is called too. `({ params }) => <h1>{params.slug}</h1>` came out empty.
+
 ## [0.24.0] - 2026-12-24
 
 ### Fixed

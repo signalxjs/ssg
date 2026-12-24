@@ -232,9 +232,13 @@ export const LayoutRouter = component((ctx) => {
             
             // Load the component
             const loadState = signal({ value: null, loading: true, error: null });
+            let result;
             
             try {
-                const result = rawComponent();
+                // Only the call tells a lazy import from a page that is a
+                // plain function, such as every MDX page. For the latter this
+                // is its render, so it gets the page's props.
+                result = rawComponent(pageProps);
                 if (isPromise(result)) {
                     result.then(module => {
                         const Component = module.default || module;
@@ -242,7 +246,10 @@ export const LayoutRouter = component((ctx) => {
                         loadState.value = Component;
                         loadState.loading = false;
                     }).catch(err => {
-                        console.error('Failed to load component for route:', routePath, err);
+                        // Showing the page happens in the function above, so
+                        // what the page throws ends up here too.
+                        const loaded = routePath in loadedComponents;
+                        console.error(loaded ? 'The page threw while rendering:' : 'Failed to load component for route:', routePath, err);
                         loadState.error = err;
                         loadState.loading = false;
                     });
@@ -253,6 +260,9 @@ export const LayoutRouter = component((ctx) => {
                     loadState.loading = false;
                 }
             } catch (err) {
+                // The page itself threw: that is a render error like any
+                // other, for the build to report and for onError (#252).
+                if (!isMarkedLazy(rawComponent)) throw err;
                 loadState.error = err;
                 loadState.loading = false;
             }
@@ -287,14 +297,13 @@ export const LayoutRouter = component((ctx) => {
                 });
             }
             
-            const PageComponent = loadState.value;
             initialRender = false;
             return jsx(Layout, { 
                 meta: match.meta, 
                 path: routePath, 
                 site: __site,
                 key: layoutName,
-                children: PageComponent(pageProps) 
+                children: result 
             });
         }
         
