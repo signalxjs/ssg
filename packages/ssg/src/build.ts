@@ -99,7 +99,16 @@ export async function build(options: BuildOptions = {}): Promise<BuildResult> {
     if (!resolvedConfig.base || resolvedConfig.base === '/') {
         try {
             const viteForBase = await import('vite');
-            const viteResolved = await viteForBase.resolveConfig({ root }, 'build');
+            // The defaults must be the ones of `vite.build()`. Vite writes
+            // NODE_ENV into the process when it is unset, and `resolveConfig`
+            // alone defaults it to 'development': every later build in this
+            // process then bundled the development builds of sigx (#247).
+            const viteResolved = await viteForBase.resolveConfig(
+                { root, mode: 'production' },
+                'build',
+                'production',
+                'production'
+            );
             if (viteResolved.base && viteResolved.base !== '/') {
                 resolvedConfig.base = viteResolved.base;
             }
@@ -576,6 +585,12 @@ export async function build(options: BuildOptions = {}): Promise<BuildResult> {
 
     console.log(`\n✅ Built ${pages.length} page(s) in ${totalTime}ms`);
 
+    if (process.env.NODE_ENV !== 'production') {
+        warnings.push(
+            `NODE_ENV is '${process.env.NODE_ENV}', so the site contains development code: it is larger and slower. ` +
+                `Unset it, or set it to 'production', before you publish.`
+        );
+    }
     if (warnings.length > 0) {
         console.log(`\n⚠️  ${warnings.length} warning(s):`);
         for (const warning of warnings) {
