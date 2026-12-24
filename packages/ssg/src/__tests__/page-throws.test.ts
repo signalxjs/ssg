@@ -24,6 +24,10 @@ const ssgDistBuilt = fs.existsSync(path.join(PKG_ROOT, 'dist', 'build.js'));
 
 /** The generated LayoutRouter, running, for one route. */
 function layoutRouterFor(page: unknown, params: Record<string, string> = {}) {
+    return layoutRouter({ path: '/p', params, matched: [{ path: '/p', component: page }] });
+}
+
+function layoutRouter(route: object) {
     const code = generateLayoutsModule([], { defaultLayout: 'default' })
         .replace(/^import .*$/gm, '')
         .replace(/^export default /gm, 'void ')
@@ -31,7 +35,6 @@ function layoutRouterFor(page: unknown, params: Record<string, string> = {}) {
         .replaceAll('import.meta.hot', 'undefined')
         .replace('const layouts = {', 'const layouts = { default: __Layout,');
     const Layout = sigx.component(({ slots }) => () => sigx.jsx('main', { children: slots.default?.() }));
-    const route = { path: '/p', params, matched: [{ path: '/p', component: page }] };
     return new Function('component', 'signal', 'jsx', 'useRoute', '__Layout', `${code}; return LayoutRouter;`)(
         sigx.component, sigx.signal, sigx.jsx, () => route, Layout
     );
@@ -103,6 +106,37 @@ describe('generated LayoutRouter — a page that throws in the browser (#252)', 
         const { errors } = await mount(() => Promise.resolve({ default: () => { throw new Error('boom'); } }), false);
         expect(errors).toContain('boom');
         expect(log.mock.calls[0]).toEqual(['The page threw while rendering:', '/p', expect.objectContaining({ message: 'boom' })]);
+    });
+});
+
+describe('generated LayoutRouter — a lazy import that fails in the browser (#254)', () => {
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it('is tried once per visit, logged, and keeps the layout', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        // Pends after 20 tries, so that a retry without end fails instead of hanging.
+        let tries = 0;
+        const gone = () => (++tries < 20 ? Promise.reject(new Error('chunk is gone')) : new Promise(() => {}));
+        const page = () => sigx.jsx('p', { children: 'fine' });
+        const route = sigx.signal({ path: '/gone', params: {}, matched: [{ path: '/gone', component: gone as unknown }] });
+        const go = async (path: string, component: unknown) => {
+            sigx.batch(() => { route.path = path; route.matched = [{ path, component }]; });
+            await new Promise((done) => setTimeout(done, 10));
+        };
+        const root = document.createElement('div');
+        sigx.defineApp(sigx.jsx(layoutRouter(route), {})).mount(root);
+        await new Promise((done) => setTimeout(done, 10));
+
+        expect(tries).toBe(1);
+        expect(root.querySelector('main')?.textContent).toBe('');
+        expect(log.mock.calls).toEqual([
+            ['Failed to load component for route:', '/gone', expect.objectContaining({ message: 'chunk is gone' })],
+        ]);
+
+        await go('/fine', page);
+        expect(root.querySelector('main')?.textContent).toBe('fine');
+        await go('/gone', gone);
+        expect(tries).toBe(2);
     });
 });
 

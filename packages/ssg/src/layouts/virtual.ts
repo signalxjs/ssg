@@ -159,6 +159,9 @@ export const LayoutRouter = component((ctx) => {
     // Track loaded lazy components to avoid reloading
     const loadedComponents = {};
     
+    // The open page, if its import failed: every render would start it again (#254).
+    let failedPath = null;
+    
     // Track if this is the initial hydration render
     let initialRender = true;
     
@@ -172,6 +175,7 @@ export const LayoutRouter = component((ctx) => {
             for (const key in loadedComponents) {
                 delete loadedComponents[key];
             }
+            failedPath = null;
             
             // If we have the new module directly from HMR, cache it for the matching route
             if (newModule?.default) {
@@ -209,6 +213,8 @@ export const LayoutRouter = component((ctx) => {
         // Get the original (unwrapped) component
         const rawComponent = __loadedPages[match.path] || match.originalComponent || match.component;
         const routePath = route.path;
+        // The user went elsewhere; coming back is a new try.
+        if (failedPath !== routePath) failedPath = null;
 
         // Props every page receives: getStaticPaths props registered for
         // this path, with the matched route params last so a static-props
@@ -227,6 +233,17 @@ export const LayoutRouter = component((ctx) => {
                     site: __site,
                     key: layoutName,  // Key by layout to preserve layout across pages
                     children: PageComponent(pageProps) 
+                });
+            }
+            
+            // Tried and failed: keep the layout, start nothing.
+            if (failedPath === routePath) {
+                return jsx(Layout, { 
+                    meta: match.meta, 
+                    path: routePath, 
+                    site: __site,
+                    key: layoutName,
+                    children: null 
                 });
             }
             
@@ -250,6 +267,7 @@ export const LayoutRouter = component((ctx) => {
                         // what the page throws ends up here too.
                         const loaded = routePath in loadedComponents;
                         console.error(loaded ? 'The page threw while rendering:' : 'Failed to load component for route:', routePath, err);
+                        if (!loaded && route.path === routePath) failedPath = routePath;
                         loadState.error = err;
                         loadState.loading = false;
                     });
