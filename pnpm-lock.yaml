@@ -27,8 +27,8 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(vitest@4.1.12)
       happy-dom:
-        specifier: ^20.14.6
-        version: 20.14.6
+        specifier: ^21.0.4
+        version: 21.0.4
       oxlint:
         specifier: ^1.99.0
         version: 1.99.0
@@ -40,7 +40,7 @@ importers:
         version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.8.4)
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(happy-dom@20.14.6)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.8.4))
+        version: 4.1.12(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.8.4))
 
   examples/basic:
     dependencies:
@@ -852,6 +852,7 @@ packages:
   '@sigx/runtime-core@1.1.0':
     resolution: {integrity: sha512-LU1KEd6bzMybc6QYLfrzs+7ZC3kkIQuSJ1BTFHXKJ2pw5ZDsAkbJu7t/WuJ0WKeYrJgb/SGpX/NSEcLHPZZ+XQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
+    deprecated: 'Security fix in 1.1.4, please update: GHSA-92x3-2fj3-52fm'
     peerDependencies:
       '@sigx/reactivity': ^1.1.0
 
@@ -873,6 +874,7 @@ packages:
 
   '@sigx/server-renderer@1.1.0':
     resolution: {integrity: sha512-vdTXGu4Z+XmKUPn6MBmZARhFImfWb18MPSKVNBd/r64+70c9cjutSSOHF42p78XNRzzB6TqM+gZcu5XBdnbehA==}
+    deprecated: 'Security fix in 1.1.4, please update: GHSA-92x3-2fj3-52fm'
     peerDependencies:
       sigx: ^1.1.0
 
@@ -1056,8 +1058,8 @@ packages:
   '@types/whatwg-mimetype@3.0.2':
     resolution: {integrity: sha512-c2AKvDT8ToxLIOUlN51gTiHXflsfIFisS4pO7pDPoKouJCESkhZnEy623gwP9laCy5lnLDAw1vAzu2vM2YLOrA==}
 
-  '@types/ws@8.18.1':
-    resolution: {integrity: sha512-ThVF6DCVhA8kUGy+aazFQ4kXQ7E1Ty7A3ypFOe0IcJV8O/M511G99AW24irKrW56Wt44yG9+ij8FaqoBGkuBXg==}
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
@@ -1437,8 +1439,8 @@ packages:
     resolution: {integrity: sha512-5v6yZd4JK3eMI3FqqCouswVqwugaA9r4dNZB1wwcmrD02QkV5H0y7XBQW8QwQqEaZY1pM9aqORSORhJRdNK44Q==}
     engines: {node: '>=6.0'}
 
-  happy-dom@20.14.6:
-    resolution: {integrity: sha512-5DDsf4QmEIlRL6NkCv/fxSjYHHkZceL/IaYQdJc2h3G7DRTEai++VTjbfL0LB9geW2VrA3+vrjF3Efx+OTtX0Q==}
+  happy-dom@21.0.4:
+    resolution: {integrity: sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw==}
     engines: {node: '>=20.0.0'}
 
   has-flag@4.0.0:
@@ -1975,6 +1977,7 @@ packages:
   sigx@1.1.0:
     resolution: {integrity: sha512-xe7qWnavAkH1m9E7T0Y1WynYQOFHVrFT0cnyiAzdCMiVuaGlWqvaykEghPAtSNgSo5YYh44CuhZxdwsrbComrg==}
     engines: {node: ^20.19.0 || >=22.12.0}
+    deprecated: 'Security fix in 1.1.4, please update: GHSA-92x3-2fj3-52fm'
 
   source-map-js@1.2.1:
     resolution: {integrity: sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==}
@@ -2809,7 +2812,7 @@ snapshots:
 
   '@types/whatwg-mimetype@3.0.2': {}
 
-  '@types/ws@8.18.1':
+  '@types/ws@8.18.2':
     dependencies:
       '@types/node': 26.6.12
 
@@ -2890,7 +2893,7 @@ snapshots:
       obug: 2.1.1
       std-env: 4.1.0
       tinyrainbow: 3.1.0
-      vitest: 4.1.12(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(happy-dom@20.14.6)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.8.4))
+      vitest: 4.1.12(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.8.4))
 
   '@vitest/expect@4.1.12':
     dependencies:
@@ -3154,11 +3157,11 @@ snapshots:
       section-matter: 1.0.0
       strip-bom-string: 1.0.0
 
-  happy-dom@20.14.6:
+  happy-dom@21.0.4:
     dependencies:
       '@types/node': 26.6.12
       '@types/whatwg-mimetype': 3.0.2
-      '@types/ws': 8.18.1
+      '@types/ws': 8.18.2
       buffer-image-size: 0.6.4
       entities: 7.0.1
       whatwg-mimetype: 3.0.0
@@ -4331,7 +4334,7 @@ snapshots:
       tsx: 4.23.16
       yaml: 2.8.4
 
-  vitest@4.1.12(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(happy-dom@20.14.6)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.8.4)):
+  vitest@4.1.12(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.8.4)):
     dependencies:
       '@vitest/expect': 4.1.12
       '@vitest/mocker': 4.1.12(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.8.4))
@@ -4356,7 +4359,7 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.6.12
       '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
-      happy-dom: 20.14.6
+      happy-dom: 21.0.4
     transitivePeerDependencies:
       - msw
 
